@@ -27,7 +27,7 @@ git fetch origin
 git switch -c private origin/main
 ```
 
-private ブランチは**ローカルリポジトリのみで運用する**のが基本です。後述のとおり、やむを得ずシークレットを含めることもあるため、リモートへの push は避けたほうが安全です。この場合、private ブランチのバックアップはローカルシステムのバックアップに任せます。
+private ブランチは**ローカルリポジトリのみで運用する**のが基本です。後述のとおり、やむを得ずシークレットを含めることもあるため、リモートへの push は避けたほうが安全です。この場合、private ブランチのバックアップはローカルシステムのバックアップに任せます。非公開のリモートで管理したい場合は[後述](#private-ブランチをリモートで管理する場合)の手順に従います。
 
 ### 2. 実設定を決める
 
@@ -131,7 +131,78 @@ git rebase origin/main
 
 衝突は AGENTS.md に書いた方針に従って解決します。
 
-private ブランチをリモートへ push する運用に切り替えると、rebase のたびに force push が必要になります。その場合は merge で取り込むなど、運用方法を改めて検討してください。
+private ブランチをリモートへ push する運用に切り替えると、rebase のたびに force push が必要になります。詳しくは次節を参照してください。
+
+## private ブランチをリモートで管理する場合
+
+複数のマシンで作業したい、ローカル以外にもバックアップを置きたいといった理由で、private ブランチを公開版とは別の非公開リモートで管理したくなることがあります。その場合の手順と注意点を示します。
+
+### 非公開リモートを追加する
+
+公開版のリモート (`origin`) とは別に、非公開のリモートを追加し、private ブランチの追跡先と push 先をそちらに固定します。
+
+```sh
+# 非公開リモートを追加する (GitHub の private リポジトリ、自前サーバーの bare リポジトリなど)
+git remote add private-remote ssh://git.example.com/srv/git/myartifact-private.git
+
+# private ブランチの追跡先と push 先をそのリモートにする
+git push -u private-remote private
+git config branch.private.pushRemote private-remote
+```
+
+これで private ブランチ上での `git push` / `git pull` の相手は `private-remote` になります。公開版の取り込みはこれまでどおり `git fetch origin && git rebase origin/main` です。
+
+### リモートの置き場所はシークレットの有無で選ぶ
+
+- **シークレットを焼き込んでいない** (プレースホルダのみ) なら、GitHub などの private リポジトリでも十分です
+- **やむを得ずシークレットを焼き込んでいる**なら、自分で管理するサーバー (NAS 上の bare リポジトリなど) が望ましいです。外部サービスに置くことは、そのサービスにシークレットを預けることを意味します
+
+### 公開リモートへの誤 push を防ぐ
+
+`git push origin private` のように公開リモートを明示すると、上記の設定に関係なく private ブランチが公開されてしまいます。pre-push フックで拒否しておくと安全です。
+
+```sh
+#!/bin/sh
+# .git/hooks/pre-push — private ブランチを非公開リモート以外へ push させない
+remote="$1"
+[ "$remote" = "private-remote" ] && exit 0
+while read local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/private*)
+            echo "refusing to push $remote_ref to $remote" >&2
+            exit 1
+            ;;
+    esac
+done
+```
+
+フックは clone で引き継がれないため、別のマシンで clone した場合は設置し直す必要があります。
+
+### rebase と force push
+
+rebase は履歴を書き換えるため、取り込みのたびに force push が必要になります。他の更新を誤って上書きしないよう `--force-with-lease` を使います。
+
+```sh
+git fetch origin
+git rebase origin/main
+git push --force-with-lease private-remote private
+```
+
+非公開リモートを自分だけが使うなら、この運用で問題ありません。複数人、あるいは複数のマシンで並行して作業する場合は、force push による食い違いが起きやすくなるため、merge で取り込む運用への切り替えを検討してください。
+
+### 別のマシンで作業を再開する
+
+非公開リモートから clone すると、そちらが `origin` になり、リモートの役割が逆転します。リモート名を付け替えて揃えておくと、AGENTS.md に書いた `git rebase origin/main` などの手順がどのマシンでもそのまま通用します。
+
+```sh
+git clone -b private ssh://git.example.com/srv/git/myartifact-private.git myartifact
+cd myartifact
+git remote rename origin private-remote
+git remote add origin https://github.com/genpack-artifacts/myartifact.git
+git config branch.private.pushRemote private-remote
+```
+
+pre-push フックの設置も忘れずに行います。
 
 ## AI エージェントとの協働
 
