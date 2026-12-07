@@ -116,6 +116,7 @@ dracut-genpack は 2 つのフックで構成されます。
    - `root=systemimg:<UUID>` の場合: 指定 UUID のパーティションをマウント
    - `root=systemimg:auto` の場合: 全 FAT パーティションを走査し、`system.img` を含むものを検出
    - FAT の場合は `fsck.fat -aw` で自動修復後にマウント
+   - `system.cur` が残っていれば `system.old` へリネーム（セルフアップデートで退避された前世代イメージの整理。詳細は [introduction.md](introduction.md) の「アトミックなセルフアップデート」参照）
    - マウントポイント: `/run/initramfs/boot`
 
 2. **データパーティションの検出とマウント**
@@ -128,7 +129,7 @@ dracut-genpack は 2 つのフックで構成されます。
 
 3. **SquashFS イメージのマウント**
    - ブートパーティション上の `/run/initramfs/boot/system.img` を検索
-   - 見つからない場合はデータパーティション上の `/run/initramfs/rw/system` を使用
+   - 見つからない場合はデータパーティション上の `/run/initramfs/rw/system` を使用（この場合、データパーティション上の `system.cur` も同様に `system.old` へリネームされる）
    - read-only で `/run/initramfs/ro` にマウント
 
 4. **overlayfs の構成**

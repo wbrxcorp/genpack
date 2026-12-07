@@ -216,6 +216,8 @@ system.new → system      (新しいイメージを有効化)
 system.cur → system.old  (前世代を保持 = ロールバック可能)
 ```
 
+※ 3 番目の `system.cur → system.old` は差し替え時ではなく**次回ブート時**（initramfs の mount フック）に行われます。したがって差し替え直後から再起動までの間、退避されたイメージは `system.cur` として残ります。`system.old` は差し替え時に削除され、ブート時に `system.cur` から作り直されるため、常に 1 世代分のみ保持されます。
+
 ---
 
 ## vm — 仮想マシン管理ツール
