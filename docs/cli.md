@@ -20,6 +20,8 @@ genpack [グローバルオプション] <サブコマンド>
 | `--independent-binpkgs` | フラグ | false | アーティファクト固有のバイナリパッケージキャッシュを使用 |
 | `--deep-depclean` | フラグ | false | ビルド依存を含む深いクリーンアップを実行 |
 | `--break-circular-deps` | フラグ | false | ビルド済み lower イメージでも循環依存ブレーカーを強制実行 |
+| `--parallel` | フラグ | false | 複数パッケージを並列ビルド（emerge の `--jobs`/`--load-average` を CPU 数に設定） |
+| `--makeopts <STRING>` | 文字列 | (なし) | ビルドコンテナの `MAKEOPTS` を丸ごと設定（例: `"-j4 --load-average=2.0"`）。未指定時は MAKEOPTS 空（ninja/meson は CPU 数ベースで並列）。`--parallel`（パッケージ間並列）とは独立し、メモリ不足での OOM 回避に `"-jN"` を使う |
 | `--compression <ALG>` | 選択 | (設定に従う) | SquashFS 圧縮: `gzip`, `xz`, `lzo`, `none` |
 | `--devel` | フラグ | false | 開発イメージの生成 |
 | `--variant <NAME>` | 文字列 | (設定に従う) | 使用するバリアント名 |

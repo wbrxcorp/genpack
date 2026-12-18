@@ -59,6 +59,7 @@ overlay_override = None
 independent_binpkgs = False
 deep_depclean = False
 parallel = False
+makeopts = None
 genpack_json = None
 genpack_json_time = None
 
@@ -827,6 +828,14 @@ def lower(variant=None, devel=False):
         # portage's pid-sandbox sets up for each ebuild phase (Gentoo bug #703278)
         nspawn_opts.append("--setenv=FEATURES=-pid-sandbox")
 
+    # --makeopts: set MAKEOPTS in the build container to cap per-package build
+    # parallelism (e.g. "-j4"). Without this, MAKEOPTS is empty and ninja/meson
+    # fall back to nproc(+2) jobs per package, which can OOM memory-constrained
+    # builders. Independent of --parallel (which only caps emerge's package-level
+    # --jobs/--load-average).
+    if makeopts is not None:
+        nspawn_opts.append(f"--setenv=MAKEOPTS={makeopts}")
+
     emerge_parallel_opts = []
     if parallel:
         nproc = os.cpu_count() or 1
@@ -1338,6 +1347,7 @@ if __name__ == "__main__":
     parser.add_argument("--deep-depclean", action="store_true", help="Perform deep depclean, removing all non-runtime packages"  )
     parser.add_argument("--break-circular-deps", action="store_true", help="Force the circular dependency breaker even on an already-built lower image (normally it runs only on a freshly extracted one)")
     parser.add_argument("--parallel", action="store_true", help="Build multiple packages in parallel (--jobs and --load-average set to CPU count)")
+    parser.add_argument("--makeopts", default=None, help="Set MAKEOPTS in the build container (e.g. \"-j4 --load-average=2.0\"). Independent of --parallel; useful to avoid OOM on memory-constrained builders")
     parser.add_argument("--compression", choices=["gzip", "xz", "lzo", "none"], default=None, help="Compression type for the final SquashFS image")
     parser.add_argument("--devel", action="store_true", help="Generate development image, if supported by genpack.json")
     parser.add_argument("--variant", default=None, help="Variant to use from genpack.json, if supported")
@@ -1395,6 +1405,9 @@ if __name__ == "__main__":
     deep_depclean = args.deep_depclean
     break_circular_deps = args.break_circular_deps
     parallel = args.parallel
+    makeopts = args.makeopts
+    if makeopts is not None and not makeopts.strip():
+        parser.error("--makeopts must not be empty")
 
     variant = Variant(args.variant or genpack_json.get("default_variant", None))
     if variant.name is not None:
